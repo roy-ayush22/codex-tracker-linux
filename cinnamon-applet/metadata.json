@@ -1,0 +1,7 @@
+{
+  "uuid": "codex-usage-monitor@local",
+  "name": "Codex Usage Monitor",
+  "description": "Shows Codex account rate limit usage from the local Codex App Server",
+  "version": "1.0.0",
+  "max-instances": 1
+}
