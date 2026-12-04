@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -35,7 +37,11 @@ type Client struct {
 
 func Start(ctx context.Context) (*Client, error) {
 	c := &Client{pending: map[uint64]chan message{}, done: make(chan error, 1), closed: make(chan struct{})}
-	c.cmd = exec.CommandContext(ctx, "codex", "app-server", "--stdio")
+	codex, err := findCodexBinary()
+	if err != nil {
+		return nil, err
+	}
+	c.cmd = exec.CommandContext(ctx, codex, "app-server", "--stdio")
 	stdin, e := c.cmd.StdinPipe()
 	if e != nil {
 		return nil, e
@@ -71,6 +77,43 @@ func Start(ctx context.Context) (*Client, error) {
 	}
 	return c, nil
 }
+
+func findCodexBinary() (string, error) {
+	if override := os.Getenv("CODEX_BIN"); override != "" {
+		return executable(override)
+	}
+	if path, err := exec.LookPath("codex"); err == nil {
+		return path, nil
+	}
+	home, err := os.UserHomeDir()
+	if err == nil {
+		for _, path := range []string{
+			filepath.Join(home, ".local", "bin", "codex"),
+			filepath.Join(home, ".npm-global", "bin", "codex"),
+		} {
+			if resolved, statErr := executable(path); statErr == nil {
+				return resolved, nil
+			}
+		}
+	}
+	return "", errors.New("could not find the Codex CLI; add its directory to PATH, set CODEX_BIN, or install it at ~/.local/bin/codex")
+}
+
+func executable(path string) (string, error) {
+	resolved, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return "", err
+	}
+	if info.IsDir() || info.Mode()&0111 == 0 {
+		return "", fmt.Errorf("Codex CLI path %q is not an executable file", resolved)
+	}
+	return resolved, nil
+}
+
 func (c *Client) read(r io.Reader) {
 	s := bufio.NewScanner(r)
 	s.Buffer(make([]byte, 4096), 1<<20)

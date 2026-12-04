@@ -36,7 +36,9 @@ Optional file: `~/.config/codex-usage-monitor/config.json`.
 
 Refresh interval is clamped to 15–3600 seconds. Notifications are disabled by
 default. The daemon stores no credentials. It launches `codex app-server
---stdio`, which uses the existing Codex CLI login.
+--stdio`, which uses the existing Codex CLI login. The daemon resolves Codex
+from `PATH`, `~/.local/bin/codex`, or `~/.npm-global/bin/codex`; set
+`CODEX_BIN` in the service environment to use another installation path.
 
 ## IPC
 
